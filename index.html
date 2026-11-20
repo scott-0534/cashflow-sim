@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>家庭月現金流與房貸信貸模擬器</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --primary: #1a73e8;
+      --green: #1e8e3e;
+      --red: #d93025;
+      --c1: #1a73e8;
+      --c2: #e37400;
+      --c3: #1e8e3e;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 20px 14px 48px; }
+    .container { max-width: 760px; margin: 0 auto; }
+    .card { background: var(--card); border-radius: 16px; padding: 22px; box-shadow: 0 4px 20px rgba(0,0,0,0.06); margin-bottom: 16px; border: 1px solid var(--border); }
+    h1 { font-size: 1.25rem; margin: 0 0 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .reset-btn { font-size: 0.8rem; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border); background: #f9fafb; cursor: pointer; color: var(--muted); }
+    .reset-btn:hover { background: #eef2ff; color: var(--primary); }
+    .income-box { background: #f8fafc; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--border); margin-bottom: 18px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .income-box label { font-weight: 600; font-size: 0.95rem; }
+    .income-input-wrap { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 1.15rem; color: var(--primary); }
+    .income-input-wrap input { width: 130px; padding: 8px 10px; font-size: 1.1rem; font-weight: 700; text-align: right; border: 1.5px solid var(--primary); border-radius: 8px; color: var(--text); }
+    .summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 18px; }
+    @media (max-width: 560px) { .summary-grid { grid-template-columns: 1fr; } }
+    .metric { background: #f9fafb; border-radius: 12px; padding: 14px; border: 1px solid var(--border); }
+    .metric .label { font-size: 0.82rem; color: var(--muted); margin-bottom: 4px; }
+    .metric .val { font-size: 1.35rem; font-weight: 800; }
+    .pos { color: var(--green); }
+    .neg { color: var(--red); }
+    .bar-wrap { height: 14px; border-radius: 999px; overflow: hidden; display: flex; background: #e5e7eb; margin-bottom: 10px; }
+    .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 0.85rem; color: var(--muted); }
+    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+    .cat-header { font-weight: 700; font-size: 1rem; margin: 0 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; }
+    .field-row { margin-bottom: 14px; }
+    .field-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 8px; font-size: 0.92rem; }
+    .field-top input[type="number"] { width: 96px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; text-align: right; font-weight: 600; }
+    input[type="range"] { width: 100%; accent-color: var(--primary); cursor: pointer; }
+    .footer-note { font-size: 0.82rem; color: var(--muted); line-height: 1.5; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>
+        <span>家庭月現金流與房貸信貸模擬器</span>
+        <button class="reset-btn" onclick="resetDefaults()">重設為預設值</button>
+      </h1>
+
+      <div class="income-box">
+        <label for="incomeInput">每月可支配淨收入（可自由修改）</label>
+        <div class="income-input-wrap">
+          <span>NT$</span>
+          <input id="incomeInput" type="number" step="500" />
+        </div>
+      </div>
+
+      <div class="summary-grid">
+        <div class="metric">
+          <div class="label">每月可支配結餘</div>
+          <div id="surplusVal" class="val pos">NT$ 0</div>
+        </div>
+        <div class="metric">
+          <div class="label">每月固定總支出</div>
+          <div id="expenseVal" class="val">NT$ 0</div>
+        </div>
+        <div class="metric">
+          <div class="label">現金流安全邊際</div>
+          <div id="ratioVal" class="val">0%</div>
+        </div>
+      </div>
+
+      <div class="bar-wrap" id="stackedBar"></div>
+      <div class="legend" id="legend"></div>
+    </div>
+
+    <div id="categoriesContainer"></div>
+    <div class="footer-note">提示：所有調整會自動儲存在目前瀏覽器中，重新整理網頁不會遺失；若需新增或修改項目，直接編輯 HTML 內的 <code>DEFAULT_DATA</code> 即可。</div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "family_cashflow_simulator_v1";
+    const DEFAULT_DATA = {
+      income: 83323,
+      categories: [
+        {
+          key: "housing", label: "房屋與居住固定支出", color: "#1a73e8",
+          fields: [
+            { key: "mortgage", label: "公教房貸 909萬/40年 (寬限期1.65萬～攤還3.4萬)", value: 16551, min: 16000, max: 40000, step: 100 },
+            { key: "loan", label: "土銀貼心相貸 (還本後6,416～未還本10,265)", value: 6416, min: 0, max: 18000, step: 100 },
+            { key: "utils", label: "新竹水電瓦斯 (水150+瓦150+電1500)", value: 1800, min: 1000, max: 5000, step: 100 },
+            { key: "net", label: "電信與兩地網路MOD (499+188+399+649)", value: 1735, min: 1000, max: 4000, step: 50 },
+            { key: "hoa", label: "社區管理費", value: 2000, min: 0, max: 6000, step: 100 }
+          ]
+        },
+        {
+          key: "child", label: "孩子小學與教育支出", color: "#e37400",
+          fields: [
+            { key: "after_school", label: "小學安親班 / 課後輔導", value: 12000, min: 5000, max: 35000, step: 500 },
+            { key: "talent", label: "才藝班與學雜費分攤", value: 4000, min: 0, max: 20000, step: 250 }
+          ]
+        },
+        {
+          key: "living", label: "家庭日常與交通開銷", color: "#1e8e3e",
+          fields: [
+            { key: "food", label: "三餐外食與日常採買", value: 15000, min: 8000, max: 40000, step: 1000 },
+            { key: "gas", label: "汽車油錢", value: 2000, min: 500, max: 8000, step: 100 },
+            { key: "ins", label: "個人保險、車險與稅金攤提", value: 8000, min: 3000, max: 25000, step: 1000 }
+          ]
+        }
+      ]
+    };
+
+    let state = JSON.parse(localStorage.getItem(STORAGE_KEY)) || structuredClone(DEFAULT_DATA);
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function resetDefaults() {
+      localStorage.removeItem(STORAGE_KEY);
+      state = structuredClone(DEFAULT_DATA);
+      render();
+    }
+
+    function fmt(n) {
+      return "NT$ " + Math.round(n).toLocaleString("zh-TW");
+    }
+
+    function updateSummary() {
+      let totalExpense = 0;
+      const catTotals = state.categories.map(cat => {
+        const sum = cat.fields.reduce((acc, f) => acc + Number(f.value || 0), 0);
+        totalExpense += sum;
+        const catTotalEl = document.getElementById("cat-total-" + cat.key);
+        if (catTotalEl) catTotalEl.textContent = fmt(sum);
+        return { label: cat.label, color: cat.color, sum };
+      });
+
+      const income = Number(state.income || 0);
+      const surplus = income - totalExpense;
+      const ratio = income > 0 ? ((surplus / income) * 100).toFixed(1) : "0.0";
+
+      const surplusEl = document.getElementById("surplusVal");
+      surplusEl.textContent = fmt(surplus);
+      surplusEl.className = "val " + (surplus >= 0 ? "pos" : "neg");
+
+      document.getElementById("expenseVal").textContent = fmt(totalExpense);
+      const ratioEl = document.getElementById("ratioVal");
+      ratioEl.textContent = ratio + "%";
+      ratioEl.className = "val " + (surplus >= 0 ? "pos" : "neg");
+
+      const bar = document.getElementById("stackedBar");
+      const legend = document.getElementById("legend");
+      bar.innerHTML = "";
+      legend.innerHTML = "";
+
+      catTotals.forEach(c => {
+        const pct = totalExpense > 0 ? (c.sum / totalExpense) * 100 : 0;
+        const seg = document.createElement("div");
+        seg.style.width = pct + "%";
+        seg.style.background = c.color;
+        bar.appendChild(seg);
+
+        const item = document.createElement("div");
+        item.innerHTML = `<span class="dot" style="background:${c.color}"></span>${c.label} (${pct.toFixed(0)}%)`;
+        legend.appendChild(item);
+      });
+    }
+
+    function render() {
+      const incomeInput = document.getElementById("incomeInput");
+      incomeInput.value = state.income;
+      incomeInput.oninput = (e) => {
+        state.income = Number(e.target.value || 0);
+        saveState();
+        updateSummary();
+      };
+
+      const container = document.getElementById("categoriesContainer");
+      container.innerHTML = "";
+
+      state.categories.forEach((cat, cIdx) => {
+        const card = document.createElement("div");
+        card.className = "card";
+        card.innerHTML = `<div class="cat-header"><span style="color:${cat.color}">● ${cat.label}</span><span id="cat-total-${cat.key}"></span></div>`;
+
+        cat.fields.forEach((field, fIdx) => {
+          const row = document.createElement("div");
+          row.className = "field-row";
+          row.innerHTML = `
+            <div class="field-top">
+              <span>${field.label}</span>
+              <input type="number" id="num-${cIdx}-${fIdx}" value="${field.value}" step="${field.step}" />
+            </div>
+            <input type="range" id="rng-${cIdx}-${fIdx}" min="${field.min}" max="${field.max}" step="${field.step}" value="${field.value}" />
+          `;
+          card.appendChild(row);
+
+          const numEl = row.querySelector(`#num-${cIdx}-${fIdx}`);
+          const rngEl = row.querySelector(`#rng-${cIdx}-${fIdx}`);
+
+          rngEl.oninput = (e) => {
+            const val = Number(e.target.value);
+            state.categories[cIdx].fields[fIdx].value = val;
+            numEl.value = val;
+            saveState();
+            updateSummary();
+          };
+          numEl.oninput = (e) => {
+            const val = Number(e.target.value || 0);
+            state.categories[cIdx].fields[fIdx].value = val;
+            if (val >= field.min && val <= field.max) rngEl.value = val;
+            saveState();
+            updateSummary();
+          };
+        });
+
+        container.appendChild(card);
+      });
+
+      updateSummary();
+    }
+
+    render();
+  </script>
+</body>
+</html>
