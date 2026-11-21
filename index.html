@@ -43,6 +43,8 @@
     .field-row { margin-bottom: 14px; }
     .field-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 8px; font-size: 0.92rem; }
     .field-top input[type="number"] { width: 96px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; text-align: right; font-weight: 600; }
+    .loan-input-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+    .loan-monthly-badge { background: #eef2ff; color: var(--primary); font-weight: 700; padding: 3px 8px; border-radius: 6px; font-size: 0.85rem; white-space: nowrap; }
     input[type="range"] { width: 100%; accent-color: var(--primary); cursor: pointer; }
     .footer-note { font-size: 0.82rem; color: var(--muted); line-height: 1.5; margin-top: 8px; }
   </style>
@@ -83,37 +85,48 @@
     </div>
 
     <div id="categoriesContainer"></div>
-    <div class="footer-note">提示：所有調整會自動儲存在目前瀏覽器中，重新整理網頁不會遺失；若需新增或修改項目，直接編輯 HTML 內的 <code>DEFAULT_DATA</code> 即可。</div>
+    <div class="footer-note">提示：第一銀行台電專案貸款以 7 年期（84 期）、年利率 2.185% 本息平均攤還計算；所有調整會自動儲存在目前瀏覽器中，重新整理網頁不會遺失。</div>
   </div>
 
   <script>
-    const STORAGE_KEY = "family_cashflow_simulator_v1";
+    const STORAGE_KEY = "family_cashflow_simulator_v2";
+    const LOAN_RATE = 0.02185; // 2.185% 年利率
+    const LOAN_MONTHS = 84;    // 7年期 (84期)
+
+    function calcFirstBankMonthly(wan) {
+      const principal = Number(wan || 0) * 10000;
+      if (principal <= 0) return 0;
+      const r = LOAN_RATE / 12;
+      const factor = Math.pow(1 + r, LOAN_MONTHS);
+      return Math.round(principal * (r * factor) / (factor - 1));
+    }
+
     const DEFAULT_DATA = {
-      income: 83323,
+      income: 79000,
       categories: [
         {
           key: "housing", label: "房屋與居住固定支出", color: "#1a73e8",
           fields: [
-            { key: "mortgage", label: "公教房貸 909萬/40年 (寬限期1.65萬～攤還3.4萬)", value: 16551, min: 16000, max: 40000, step: 100 },
-            { key: "loan", label: "土銀貼心相貸 (還本後6,416～未還本10,265)", value: 6416, min: 0, max: 18000, step: 100 },
+            { key: "mortgage", label: "公教房貸 909萬/40年 (2年寬限16,551 → 第3年攤還29,396)", value: 16551, min: 16000, max: 35000, step: 100 },
+            { key: "loan", type: "loan_wan", label: "第一銀行台電貸款 7年期 (輸入借款萬元)", value: 0, min: 0, max: 150, step: 5 },
             { key: "utils", label: "新竹水電瓦斯 (水150+瓦150+電1500)", value: 1800, min: 1000, max: 5000, step: 100 },
-            { key: "net", label: "電信與兩地網路MOD (499+188+399+649)", value: 1735, min: 1000, max: 4000, step: 50 },
-            { key: "hoa", label: "社區管理費", value: 2000, min: 0, max: 6000, step: 100 }
+            { key: "net", label: "網路與電視費用", value: 1300, min: 1000, max: 4000, step: 50 },
+            { key: "hoa", label: "社區管理費", value: 0, min: 0, max: 6000, step: 100 }
           ]
         },
         {
           key: "child", label: "孩子小學與教育支出", color: "#e37400",
           fields: [
             { key: "after_school", label: "小學安親班 / 課後輔導", value: 12000, min: 5000, max: 35000, step: 500 },
-            { key: "talent", label: "才藝班與學雜費分攤", value: 4000, min: 0, max: 20000, step: 250 }
+            { key: "talent", label: "才藝班與學雜費分攤", value: 0, min: 0, max: 20000, step: 250 }
           ]
         },
         {
           key: "living", label: "家庭日常與交通開銷", color: "#1e8e3e",
           fields: [
-            { key: "food", label: "三餐外食與日常採買", value: 15000, min: 8000, max: 40000, step: 1000 },
+            { key: "food", label: "三餐外食與日常採買 (自己煮帶便當可降至2萬)", value: 20000, min: 10000, max: 40000, step: 1000 },
             { key: "gas", label: "汽車油錢", value: 2000, min: 500, max: 8000, step: 100 },
-            { key: "ins", label: "個人保險、車險與稅金攤提", value: 8000, min: 3000, max: 25000, step: 1000 }
+            { key: "ins", label: "個人保險、車險與稅金攤提", value: 6000, min: 3000, max: 25000, step: 1000 }
           ]
         }
       ]
@@ -135,10 +148,17 @@
       return "NT$ " + Math.round(n).toLocaleString("zh-TW");
     }
 
+    function getFieldExpense(f) {
+      if (f.type === "loan_wan") {
+        return calcFirstBankMonthly(f.value);
+      }
+      return Number(f.value || 0);
+    }
+
     function updateSummary() {
       let totalExpense = 0;
       const catTotals = state.categories.map(cat => {
-        const sum = cat.fields.reduce((acc, f) => acc + Number(f.value || 0), 0);
+        const sum = cat.fields.reduce((acc, f) => acc + getFieldExpense(f), 0);
         totalExpense += sum;
         const catTotalEl = document.getElementById("cat-total-" + cat.key);
         if (catTotalEl) catTotalEl.textContent = fmt(sum);
@@ -196,22 +216,41 @@
         cat.fields.forEach((field, fIdx) => {
           const row = document.createElement("div");
           row.className = "field-row";
-          row.innerHTML = `
-            <div class="field-top">
-              <span>${field.label}</span>
-              <input type="number" id="num-${cIdx}-${fIdx}" value="${field.value}" step="${field.step}" />
-            </div>
-            <input type="range" id="rng-${cIdx}-${fIdx}" min="${field.min}" max="${field.max}" step="${field.step}" value="${field.value}" />
-          `;
+
+          if (field.type === "loan_wan") {
+            const monthly = calcFirstBankMonthly(field.value);
+            row.innerHTML = `
+              <div class="field-top">
+                <span>${field.label}</span>
+                <div class="loan-input-group">
+                  <input type="number" id="num-${cIdx}-${fIdx}" value="${field.value}" step="${field.step}" min="0" style="width:74px;" />
+                  <span>萬元</span>
+                  <span class="loan-monthly-badge" id="badge-${cIdx}-${fIdx}">月還 ${monthly.toLocaleString("zh-TW")} 元</span>
+                </div>
+              </div>
+              <input type="range" id="rng-${cIdx}-${fIdx}" min="${field.min}" max="${field.max}" step="${field.step}" value="${field.value}" />
+            `;
+          } else {
+            row.innerHTML = `
+              <div class="field-top">
+                <span>${field.label}</span>
+                <input type="number" id="num-${cIdx}-${fIdx}" value="${field.value}" step="${field.step}" />
+              </div>
+              <input type="range" id="rng-${cIdx}-${fIdx}" min="${field.min}" max="${field.max}" step="${field.step}" value="${field.value}" />
+            `;
+          }
+
           card.appendChild(row);
 
           const numEl = row.querySelector(`#num-${cIdx}-${fIdx}`);
           const rngEl = row.querySelector(`#rng-${cIdx}-${fIdx}`);
+          const badgeEl = row.querySelector(`#badge-${cIdx}-${fIdx}`);
 
           rngEl.oninput = (e) => {
             const val = Number(e.target.value);
             state.categories[cIdx].fields[fIdx].value = val;
             numEl.value = val;
+            if (badgeEl) badgeEl.textContent = `月還 ${calcFirstBankMonthly(val).toLocaleString("zh-TW")} 元`;
             saveState();
             updateSummary();
           };
@@ -219,6 +258,7 @@
             const val = Number(e.target.value || 0);
             state.categories[cIdx].fields[fIdx].value = val;
             if (val >= field.min && val <= field.max) rngEl.value = val;
+            if (badgeEl) badgeEl.textContent = `月還 ${calcFirstBankMonthly(val).toLocaleString("zh-TW")} 元`;
             saveState();
             updateSummary();
           };
