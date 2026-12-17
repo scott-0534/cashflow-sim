@@ -85,12 +85,12 @@
     </div>
 
     <div id="categoriesContainer"></div>
-    <div class="footer-note">提示：第一銀行台電專案貸款以 7 年期（84 期）、年利率 2.185% 本息平均攤還計算；所有調整會自動儲存在目前瀏覽器中，重新整理網頁不會遺失。</div>
+    <div class="footer-note">提示：第一銀行台電專案貸款以 7 年期（84 期）、年利率 2.31% 本息平均攤還計算；所有調整會自動儲存在目前瀏覽器中，重新整理網頁不會遺失。</div>
   </div>
 
   <script>
     const STORAGE_KEY = "family_cashflow_simulator_v2";
-    const LOAN_RATE = 0.02185; // 2.185% 年利率
+    const LOAN_RATE = 0.0231; // 2.31% 年利率
     const LOAN_MONTHS = 84;    // 7年期 (84期)
 
     function calcFirstBankMonthly(wan) {
@@ -107,7 +107,7 @@
         {
           key: "housing", label: "房屋與居住固定支出", color: "#1a73e8",
           fields: [
-            { key: "mortgage", label: "公教房貸 909萬/40年 (2年寬限16,551 → 第3年攤還29,396)", value: 16551, min: 16000, max: 35000, step: 100 },
+            { key: "mortgage", label: "公教房貸 909萬/40年 (2年寬限17,498 → 第3年攤還29,965)", value: 17498, min: 16000, max: 29965, step: 100 },
             { key: "loan", type: "loan_wan", label: "第一銀行台電貸款 7年期 (輸入借款萬元)", value: 0, min: 0, max: 150, step: 5 },
             { key: "utils", label: "新竹水電瓦斯 (水150+瓦150+電1500)", value: 1800, min: 1000, max: 5000, step: 100 },
             { key: "net", label: "網路與電視費用", value: 1300, min: 1000, max: 4000, step: 50 },
